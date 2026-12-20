@@ -10,6 +10,6 @@ public record QueryAnswerPayload(
 	@Override
 	public void write(FriendlyByteBuf buffer)
 	{
-		buffer.writeBytes(this.buffer.copy());
+		buffer.writeBytes(this.buffer, this.buffer.readerIndex(), this.buffer.readableBytes());
 	}
 }

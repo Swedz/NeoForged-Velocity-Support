@@ -19,8 +19,6 @@ base {
 
 logger.lifecycle("${mod_name} version ${version}")
 
-apply from: 'dependencies.gradle'
-
 tasks.named('jar') {
     from "LICENSE"
 }

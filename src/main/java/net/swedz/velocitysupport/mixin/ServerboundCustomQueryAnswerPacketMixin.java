@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(ServerboundCustomQueryAnswerPacket.class)
-public class HandleCustomQueryAnswerPacketMixin
+public class ServerboundCustomQueryAnswerPacketMixin
 {
 	@Shadow
 	@Final
@@ -24,24 +24,24 @@ public class HandleCustomQueryAnswerPacketMixin
 			at = @At("HEAD"),
 			cancellable = true
 	)
-	private static void readUnknownPayload(int transactionId, FriendlyByteBuf buffer,
-										   CallbackInfoReturnable<CustomQueryAnswerPayload> callback)
+	private static void velocitySupport$readPayload(int transactionId, FriendlyByteBuf buffer,
+													CallbackInfoReturnable<CustomQueryAnswerPayload> callback)
 	{
 		if(VelocitySupport.hasSecret())
 		{
-			var buf = buffer.readNullable((reader) ->
+			var payloadBuffer = buffer.readNullable((reader) ->
 			{
 				int readableBytes = reader.readableBytes();
 				if(readableBytes >= 0 && readableBytes <= MAX_PAYLOAD_SIZE)
 				{
-					return new FriendlyByteBuf(reader.readBytes(readableBytes));
+					return new FriendlyByteBuf(reader.readRetainedSlice(readableBytes));
 				}
 				else
 				{
 					throw new IllegalArgumentException("Payload may not be larger than " + MAX_PAYLOAD_SIZE + " bytes");
 				}
 			});
-			callback.setReturnValue(buf == null ? null : new QueryAnswerPayload(buf));
+			callback.setReturnValue(payloadBuffer == null ? null : new QueryAnswerPayload(payloadBuffer));
 		}
 	}
 }

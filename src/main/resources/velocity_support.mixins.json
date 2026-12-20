@@ -2,11 +2,11 @@
     "required": true,
     "minVersion": "0.8",
     "package": "net.swedz.velocitysupport.mixin",
-    "compatibilityLevel": "JAVA_21",
+    "compatibilityLevel": "JAVA_25",
     "mixins": [
-        "HandleCustomQueryAnswerPacketMixin",
-        "HandleVelocityModernForwardingMixin",
-        "WrapCommandSerializationMixin"
+        "SerializableArgumentTypesMixin",
+        "ServerLoginPacketListenerImplMixin",
+        "ServerboundCustomQueryAnswerPacketMixin"
     ],
     "client": [],
     "injectors": {

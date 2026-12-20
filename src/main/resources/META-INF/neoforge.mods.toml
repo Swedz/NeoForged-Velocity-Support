@@ -9,7 +9,7 @@ version = "${mod_version}"
 displayName = "${mod_name}"
 authors = "${mod_authors}"
 description = '''${mod_description}'''
-logoFile = "assets/${mod_id}/logo.png"
+iconFile = "assets/${mod_id}/logo.png"
 displayURL = "${mod_github}"
 
 [[mixins]]
@@ -23,4 +23,4 @@ modId = "neoforge"
 type = "required"
 versionRange = "[${neoforge_version},)"
 ordering = "NONE"
-side = "BOTH"
+side = "SERVER"

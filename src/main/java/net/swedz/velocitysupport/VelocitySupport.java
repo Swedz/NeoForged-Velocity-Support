@@ -1,10 +1,7 @@
 package net.swedz.velocitysupport;
 
-import net.minecraft.resources.Identifier;
 import net.minecraft.server.dedicated.DedicatedServer;
 import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.common.NeoForge;
@@ -26,14 +23,12 @@ public final class VelocitySupport
 	public static final String ID   = "velocity_support";
 	public static final String NAME = "Velocity Support";
 	
-	public static Identifier id(String path)
-	{
-		return Identifier.fromNamespaceAndPath(ID, path);
-	}
-	
 	public static final Logger LOGGER = LoggerFactory.getLogger(NAME);
 	
-	public VelocitySupport(IEventBus bus, ModContainer container)
+	private static volatile boolean       enabled;
+	private static volatile SecretKeySpec secretKey;
+	
+	public VelocitySupport()
 	{
 		NeoForge.EVENT_BUS.addListener(ServerAboutToStartEvent.class, (event) ->
 		{
@@ -41,15 +36,20 @@ public final class VelocitySupport
 			{
 				if(server.getProperties().onlineMode)
 				{
+					enabled = false;
+					secretKey = null;
 					LOGGER.warn("Server loaded in online mode! Your proxy will be unable to connect to this server like this. Set online-mode=false in your server.properties file.");
 				}
 				else
 				{
+					enabled = true;
 					setup();
 				}
 			}
 			else
 			{
+				enabled = false;
+				secretKey = null;
 				LOGGER.warn("Loaded on a non-dedicated server... why!? This will do nothing for you.");
 			}
 		});
@@ -59,54 +59,44 @@ public final class VelocitySupport
 	{
 		try
 		{
-			SECRET_KEY = getSecretKey();
+			secretKey = loadSecretKey();
 			LOGGER.info("Successfully read secret key from forwarding.secret!");
 		}
 		catch (Exception ex)
 		{
-			LOGGER.warn("Failed to read secret key from file forwarding.secret. Without this, modern forwarding will not work.", ex);
+			secretKey = null;
+			LOGGER.error("Failed to read secret key from file forwarding.secret. Rejecting all logins until a valid forwarding.secret is configured.", ex);
 		}
 	}
 	
-	private static Secret SECRET_KEY;
-	
-	private static Secret getSecretKey() throws IOException, IllegalStateException
+	private static SecretKeySpec loadSecretKey() throws IOException
 	{
 		var path = FMLPaths.GAMEDIR.get()
 				.resolve("forwarding.secret");
-		if(Files.exists(path))
+		if(!Files.exists(path))
 		{
-			var content = String.join("", Files.readAllLines(path));
-			if(!content.isEmpty())
-			{
-				return new Secret(content.getBytes(StandardCharsets.UTF_8));
-			}
+			throw new IllegalStateException("Unable to find secret key file");
 		}
-		throw new IllegalStateException("Unable to find secret key file");
+		var content = Files.readString(path, StandardCharsets.UTF_8).trim();
+		if(content.isEmpty())
+		{
+			throw new IllegalStateException("Secret key file is empty");
+		}
+		return new SecretKeySpec(content.getBytes(StandardCharsets.UTF_8), "HmacSHA256");
+	}
+	
+	public static boolean isEnabled()
+	{
+		return enabled;
 	}
 	
 	public static boolean hasSecret()
 	{
-		return SECRET_KEY != null;
+		return secretKey != null;
 	}
 	
-	public static Secret secret()
+	public static SecretKeySpec secret()
 	{
-		return SECRET_KEY;
-	}
-	
-	public static final class Secret
-	{
-		private final byte[] data;
-		
-		public Secret(byte[] data)
-		{
-			this.data = data;
-		}
-		
-		public SecretKeySpec spec()
-		{
-			return new SecretKeySpec(data, "HmacSHA256");
-		}
+		return secretKey;
 	}
 }
