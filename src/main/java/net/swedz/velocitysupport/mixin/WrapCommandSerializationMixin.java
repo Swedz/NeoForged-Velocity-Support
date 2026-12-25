@@ -1,26 +1,20 @@
 package net.swedz.velocitysupport.mixin;
 
-import com.mojang.brigadier.arguments.ArgumentType;
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import io.netty.buffer.Unpooled;
-import net.minecraft.commands.synchronization.ArgumentTypeInfo;
+import net.minecraft.commands.arguments.SerializableArgument;
+import net.minecraft.commands.arguments.SerializableArgumentTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
 import net.swedz.velocitysupport.VelocitySupport;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.Set;
 
-/**
- * <p>Adapted from <a href="https://github.com/VelocityPowered/CrossStitch">CrossStitch</a>'s patch.</p>
- *
- * @see <a href="https://github.com/VelocityPowered/CrossStitch/blob/master/src/main/java/com/velocitypowered/crossstitch/mixin/command/CommandTreeSerializationMixin.java">CommandTreeSerializationMixin</a>
- */
-@Mixin(targets = "net.minecraft.network.protocol.game.ClientboundCommandsPacket$ArgumentNodeStub")
+@Mixin(SerializableArgumentTypes.class)
 public class WrapCommandSerializationMixin
 {
 	@Unique
@@ -29,44 +23,62 @@ public class WrapCommandSerializationMixin
 	@Unique
 	private static final int MOD_ARGUMENT_INDICATOR = -256;
 	
-	@Inject(
-			method = "serializeCap(Lnet/minecraft/network/FriendlyByteBuf;Lnet/minecraft/commands/synchronization/ArgumentTypeInfo;Lnet/minecraft/commands/synchronization/ArgumentTypeInfo$Template;)V",
-			at = @At("HEAD"),
-			cancellable = true
+	@ModifyExpressionValue(
+			method = "<clinit>",
+			at = @At(
+					value = "INVOKE",
+					target = "Lnet/minecraft/network/codec/StreamCodec;dispatch(Ljava/util/function/Function;Ljava/util/function/Function;)Lnet/minecraft/network/codec/StreamCodec;"
+			)
 	)
-	private static <A extends ArgumentType<?>, T extends ArgumentTypeInfo.Template<A>> void serializeCap(
-			FriendlyByteBuf output,
-			ArgumentTypeInfo<A, T> info,
-			ArgumentTypeInfo.Template<A> argumentType,
-			CallbackInfo callback
+	private static StreamCodec<RegistryFriendlyByteBuf, SerializableArgument<?>> wrapStreamCodec(
+			StreamCodec<RegistryFriendlyByteBuf, SerializableArgument<?>> original
+	)
+	{
+		return StreamCodec.of(
+				(output, argument) ->
+						encode(original, output, argument),
+				original
+		);
+	}
+	
+	@Unique
+	private static <T> void encode(
+			StreamCodec<RegistryFriendlyByteBuf, SerializableArgument<?>> original,
+			RegistryFriendlyByteBuf output,
+			SerializableArgument<T> argument
 	)
 	{
 		if(VelocitySupport.hasSecret())
 		{
-			var key = BuiltInRegistries.COMMAND_ARGUMENT_TYPE.getKey(info);
+			var type = (SerializableArgument.Type<SerializableArgument<T>>) argument.type();
+			var key = BuiltInRegistries.COMMAND_ARGUMENT_TYPE.getKey(type);
 			if(key == null || !BUILT_IN_REGISTRY_KEYS.contains(key.getNamespace()))
 			{
-				callback.cancel();
-				
 				output.writeVarInt(MOD_ARGUMENT_INDICATOR);
-				output.writeVarInt(BuiltInRegistries.COMMAND_ARGUMENT_TYPE.getId(info));
+				output.writeVarInt(BuiltInRegistries.COMMAND_ARGUMENT_TYPE.getId(type));
 				
 				var source = Unpooled.buffer();
+				var extraData = new RegistryFriendlyByteBuf(
+						source,
+						output.registries(),
+						output.ids(),
+						output.getConnectionType()
+				);
 				try
 				{
-					var extraData = output instanceof RegistryFriendlyByteBuf registryBuf ?
-							new RegistryFriendlyByteBuf(source, registryBuf.registryAccess(), registryBuf.getConnectionType()) :
-							new FriendlyByteBuf(source);
-					info.serializeToNetwork((T) argumentType, extraData);
+					type.streamCodec().encode(extraData, argument);
 					
 					output.writeVarInt(extraData.readableBytes());
 					output.writeBytes(extraData);
 				}
 				finally
 				{
-					output.release();
+					extraData.release();
 				}
+				
+				return;
 			}
 		}
+		original.encode(output, argument);
 	}
 }

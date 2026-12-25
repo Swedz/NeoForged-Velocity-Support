@@ -39,7 +39,7 @@ public class HandleVelocityModernForwardingMixin
 	private Connection connection;
 	
 	@Shadow
-	private GameProfile authenticatedProfile;
+	private GameProfile resolvedUserProfile;
 	
 	@Unique
 	private int velocityLoginMessageId = -1;
@@ -51,7 +51,7 @@ public class HandleVelocityModernForwardingMixin
 	}
 	
 	@Shadow
-	private void startClientVerification(GameProfile profile)
+	private void startOfflineClientVerification(GameProfile profile)
 	{
 		throw new UnsupportedOperationException();
 	}
@@ -67,7 +67,7 @@ public class HandleVelocityModernForwardingMixin
 			method = "handleHello",
 			at = @At(
 					value = "INVOKE",
-					target = "Lnet/minecraft/server/network/ServerLoginPacketListenerImpl;startClientVerification(Lcom/mojang/authlib/GameProfile;)V"
+					target = "Lnet/minecraft/server/network/ServerLoginPacketListenerImpl;startOfflineClientVerification(Lcom/mojang/authlib/GameProfile;)V"
 			),
 			cancellable = true
 	)
@@ -133,10 +133,10 @@ public class HandleVelocityModernForwardingMixin
 				var listening = connection.getRemoteAddress();
 				int port = listening instanceof InetSocketAddress address ? address.getPort() : 0;
 				connection.address = new InetSocketAddress(VelocityProxy.readAddress(buf), port);
-				authenticatedProfile = VelocityProxy.createProfile(buf);
+				resolvedUserProfile = VelocityProxy.createProfile(buf);
 				
-				LOGGER.info("UUID of player {} is {}", authenticatedProfile.name(), authenticatedProfile.id());
-				this.startClientVerification(authenticatedProfile);
+				LOGGER.info("UUID of player {} is {}", resolvedUserProfile.name(), resolvedUserProfile.id());
+				this.startOfflineClientVerification(resolvedUserProfile);
 			}
 			catch(Exception ex)
 			{
