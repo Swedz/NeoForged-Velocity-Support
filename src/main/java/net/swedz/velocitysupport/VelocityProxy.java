@@ -7,21 +7,19 @@ import com.mojang.authlib.properties.Property;
 import com.mojang.authlib.properties.PropertyMap;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.entity.player.ProfilePublicKey;
 
 import javax.crypto.Mac;
 import java.net.InetAddress;
 import java.security.InvalidKeyException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.util.UUID;
 
 /**
  * <p>Adapted from <a href="https://github.com/PaperMC/Paper">Paper</a>'s class of the same name.</p>
  *
  * @see <a href="https://github.com/PaperMC/Paper/blob/main/paper-server/src/main/java/com/destroystokyo/paper/proxy/VelocityProxy.java">VelocityProxy</a>
  */
-public final class VelocityProxy
+public class VelocityProxy
 {
 	private static final int        SUPPORTED_FORWARDING_VERSION     = 1;
 	public static final  int        MODERN_FORWARDING_WITH_KEY       = 2;
@@ -32,25 +30,25 @@ public final class VelocityProxy
 	
 	public static boolean checkIntegrity(FriendlyByteBuf buf)
 	{
-		byte[] signature = new byte[32];
+		var signature = new byte[32];
 		buf.readBytes(signature);
 		
-		byte[] data = new byte[buf.readableBytes()];
+		var data = new byte[buf.readableBytes()];
 		buf.getBytes(buf.readerIndex(), data);
 		
 		try
 		{
 			var mac = Mac.getInstance("HmacSHA256");
 			mac.init(VelocitySupport.secret().spec());
-			byte[] mySignature = mac.doFinal(data);
+			var mySignature = mac.doFinal(data);
 			if(!MessageDigest.isEqual(signature, mySignature))
 			{
 				return false;
 			}
 		}
-		catch (InvalidKeyException | NoSuchAlgorithmException e)
+		catch(InvalidKeyException | NoSuchAlgorithmException ex)
 		{
-			throw new AssertionError(e);
+			throw new AssertionError(ex);
 		}
 		
 		return true;
@@ -79,15 +77,5 @@ public final class VelocityProxy
 		}
 		var propertiesMap = propertiesBuilder.build();
 		return new PropertyMap(propertiesMap);
-	}
-	
-	public static ProfilePublicKey.Data readForwardedKey(FriendlyByteBuf buf)
-	{
-		return new ProfilePublicKey.Data(buf);
-	}
-	
-	public static UUID readSignerUuidOrElse(FriendlyByteBuf buf, UUID orElse)
-	{
-		return buf.readBoolean() ? buf.readUUID() : orElse;
 	}
 }

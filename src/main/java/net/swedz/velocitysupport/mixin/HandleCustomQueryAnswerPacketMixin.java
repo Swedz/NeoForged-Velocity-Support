@@ -24,12 +24,15 @@ public class HandleCustomQueryAnswerPacketMixin
 			at = @At("HEAD"),
 			cancellable = true
 	)
-	private static void readUnknownPayload(int transactionId, FriendlyByteBuf buffer,
-										   CallbackInfoReturnable<CustomQueryAnswerPayload> callback)
+	private static void readUnknownPayload(
+			int transactionId,
+			FriendlyByteBuf input,
+			CallbackInfoReturnable<CustomQueryAnswerPayload> callback
+	)
 	{
 		if(VelocitySupport.hasSecret())
 		{
-			var buf = buffer.readNullable((reader) ->
+			var buf = input.readNullable((reader) ->
 			{
 				int readableBytes = reader.readableBytes();
 				if(readableBytes >= 0 && readableBytes <= MAX_PAYLOAD_SIZE)

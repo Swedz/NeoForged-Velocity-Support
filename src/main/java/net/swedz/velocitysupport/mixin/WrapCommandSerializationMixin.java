@@ -5,6 +5,7 @@ import io.netty.buffer.Unpooled;
 import net.minecraft.commands.synchronization.ArgumentTypeInfo;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.swedz.velocitysupport.VelocitySupport;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -34,27 +35,37 @@ public class WrapCommandSerializationMixin
 			cancellable = true
 	)
 	private static <A extends ArgumentType<?>, T extends ArgumentTypeInfo.Template<A>> void serializeCap(
-			FriendlyByteBuf buffer,
-			ArgumentTypeInfo<A, T> serializer,
-			ArgumentTypeInfo.Template<A> properties,
+			FriendlyByteBuf output,
+			ArgumentTypeInfo<A, T> info,
+			ArgumentTypeInfo.Template<A> argumentType,
 			CallbackInfo callback
 	)
 	{
 		if(VelocitySupport.hasSecret())
 		{
-			var key = BuiltInRegistries.COMMAND_ARGUMENT_TYPE.getKey(serializer);
+			var key = BuiltInRegistries.COMMAND_ARGUMENT_TYPE.getKey(info);
 			if(key == null || !BUILT_IN_REGISTRY_KEYS.contains(key.getNamespace()))
 			{
 				callback.cancel();
 				
-				buffer.writeVarInt(MOD_ARGUMENT_INDICATOR);
-				buffer.writeVarInt(BuiltInRegistries.COMMAND_ARGUMENT_TYPE.getId(serializer));
+				output.writeVarInt(MOD_ARGUMENT_INDICATOR);
+				output.writeVarInt(BuiltInRegistries.COMMAND_ARGUMENT_TYPE.getId(info));
 				
-				var extraData = new FriendlyByteBuf(Unpooled.buffer());
-				serializer.serializeToNetwork((T) properties, extraData);
-				
-				buffer.writeVarInt(extraData.readableBytes());
-				buffer.writeBytes(extraData);
+				var source = Unpooled.buffer();
+				try
+				{
+					var extraData = output instanceof RegistryFriendlyByteBuf registryBuf ?
+							new RegistryFriendlyByteBuf(source, registryBuf.registryAccess(), registryBuf.getConnectionType()) :
+							new FriendlyByteBuf(source);
+					info.serializeToNetwork((T) argumentType, extraData);
+					
+					output.writeVarInt(extraData.readableBytes());
+					output.writeBytes(extraData);
+				}
+				finally
+				{
+					output.release();
+				}
 			}
 		}
 	}

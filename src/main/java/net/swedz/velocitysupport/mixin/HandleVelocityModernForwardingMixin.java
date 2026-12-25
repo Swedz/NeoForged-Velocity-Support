@@ -14,6 +14,7 @@ import net.swedz.velocitysupport.VelocityProxy;
 import net.swedz.velocitysupport.VelocitySupport;
 import net.swedz.velocitysupport.payload.QueryAnswerPayload;
 import net.swedz.velocitysupport.payload.QueryPayload;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -31,11 +32,11 @@ public class HandleVelocityModernForwardingMixin
 {
 	@Shadow
 	@Final
-	static Logger LOGGER;
+	private static Logger LOGGER;
 	
 	@Shadow
 	@Final
-	Connection connection;
+	private Connection connection;
 	
 	@Shadow
 	private GameProfile authenticatedProfile;
@@ -44,20 +45,23 @@ public class HandleVelocityModernForwardingMixin
 	private int velocityLoginMessageId = -1;
 	
 	@Shadow
-	public void disconnect(Component reason)
+	public void disconnect(Component component)
 	{
 		throw new UnsupportedOperationException();
 	}
 	
 	@Shadow
-	void startClientVerification(GameProfile profile)
+	private void startClientVerification(GameProfile profile)
 	{
 		throw new UnsupportedOperationException();
 	}
 	
 	@Shadow
 	@Final
-	MinecraftServer server;
+	private MinecraftServer server;
+	
+	@Shadow
+	private @Nullable String requestedUsername;
 	
 	@Inject(
 			method = "handleHello",
@@ -67,8 +71,10 @@ public class HandleVelocityModernForwardingMixin
 			),
 			cancellable = true
 	)
-	private void handleHello(ServerboundHelloPacket packet,
-							 CallbackInfo callback)
+	private void handleHello(
+			ServerboundHelloPacket packet,
+			CallbackInfo callback
+	)
 	{
 		if(VelocitySupport.hasSecret())
 		{
@@ -92,8 +98,10 @@ public class HandleVelocityModernForwardingMixin
 			at = @At("HEAD"),
 			cancellable = true
 	)
-	private void handleCustomQueryPacket(ServerboundCustomQueryAnswerPacket packet,
-										 CallbackInfo callback)
+	private void handleCustomQueryPacket(
+			ServerboundCustomQueryAnswerPacket packet,
+			CallbackInfo callback
+	)
 	{
 		if(VelocitySupport.hasSecret() &&
 		   packet.transactionId() == velocityLoginMessageId)
@@ -130,10 +138,10 @@ public class HandleVelocityModernForwardingMixin
 				LOGGER.info("UUID of player {} is {}", authenticatedProfile.name(), authenticatedProfile.id());
 				this.startClientVerification(authenticatedProfile);
 			}
-			catch (Exception ex)
+			catch(Exception ex)
 			{
 				this.disconnect(Component.literal("Failed to verify."));
-				VelocitySupport.LOGGER.warn("Failed to verify {}", authenticatedProfile.name(), ex);
+				VelocitySupport.LOGGER.warn("Failed to verify {}", requestedUsername, ex);
 			}
 			finally
 			{
