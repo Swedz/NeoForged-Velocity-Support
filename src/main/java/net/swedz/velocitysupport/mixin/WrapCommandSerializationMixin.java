@@ -52,11 +52,11 @@ public class WrapCommandSerializationMixin
 				output.writeVarInt(BuiltInRegistries.COMMAND_ARGUMENT_TYPE.getId(info));
 				
 				var source = Unpooled.buffer();
+				var extraData = output instanceof RegistryFriendlyByteBuf registryBuf ?
+						new RegistryFriendlyByteBuf(source, registryBuf.registryAccess(), registryBuf.getConnectionType()) :
+						new FriendlyByteBuf(source);
 				try
 				{
-					var extraData = output instanceof RegistryFriendlyByteBuf registryBuf ?
-							new RegistryFriendlyByteBuf(source, registryBuf.registryAccess(), registryBuf.getConnectionType()) :
-							new FriendlyByteBuf(source);
 					info.serializeToNetwork((T) argumentType, extraData);
 					
 					output.writeVarInt(extraData.readableBytes());
@@ -64,7 +64,7 @@ public class WrapCommandSerializationMixin
 				}
 				finally
 				{
-					output.release();
+					extraData.release();
 				}
 			}
 		}
